@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CMY Print Studio - Cetak Hitam Tanpa Tinta K (Epson L3250)</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="cmy-engine.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="cmy-mark" aria-hidden="true">
+          <span class="dot-c"></span>
+          <span class="dot-m"></span>
+          <span class="dot-y"></span>
+        </div>
+        <div class="brand-text">
+          <h1>CMY Print Studio</h1>
+          <p class="subtitle">Konversi hitam ke campuran C, M, Y untuk printer dengan tinta K rusak (Epson L3250)</p>
+        </div>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Aksi cepat">
+        <button type="button" id="btn-test-strip" class="btn btn-secondary">
+          Buat Lembar Uji Warna
+        </button>
+        <button type="button" id="btn-open-guide" class="btn btn-ghost">
+          Panduan Setting Epson L3250
+        </button>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <!-- Panel Kontrol Kiri -->
+      <aside class="control-panel" aria-label="Pengaturan konversi warna">
+        <section class="panel-section">
+          <h2 class="section-title">1. Sumber Dokumen</h2>
+          <div class="source-tabs" role="tablist" aria-label="Pilih sumber dokumen">
+            <button type="button" role="tab" id="tab-file" class="tab-btn is-active" aria-selected="true" aria-controls="panel-file">
+              Upload PDF / Gambar
+            </button>
+            <button type="button" role="tab" id="tab-text" class="tab-btn" aria-selected="false" aria-controls="panel-text">
+              Ketik / Tempel Teks
+            </button>
+          </div>
+
+          <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" class="tab-panel">
+            <div id="dropzone" class="dropzone">
+              <input type="file" id="file-input" class="visually-hidden" accept=".pdf,image/png,image/jpeg,image/webp,image/bmp">
+              <label for="file-input" class="dropzone-label">
+                <span class="dropzone-title">Pilih file atau tarik ke sini</span>
+                <span class="dropzone-hint">Mendukung PDF multi-halaman, PNG, JPG, dan WebP. Diproses lokal di browser.</span>
+              </label>
+            </div>
+            <div id="file-meta" class="file-meta" hidden>
+              <span id="file-name" class="file-name"></span>
+              <button type="button" id="btn-clear-file" class="btn-link">Ganti file</button>
+            </div>
+          </div>
+
+          <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" class="tab-panel" hidden>
+            <label for="quick-text-title" class="field-label">Judul dokumen (opsional)</label>
+            <input type="text" id="quick-text-title" class="text-input" placeholder="Contoh: Tugas Biologi atau Surat Keterangan">
+
+            <label for="quick-text-body" class="field-label">Isi teks yang ingin dicetak</label>
+            <textarea id="quick-text-body" class="text-area" rows="6" placeholder="Tempel atau ketik teks di sini..."></textarea>
+
+            <div class="inline-row">
+              <div class="field-group">
+                <label for="quick-text-size" class="field-label">Ukuran huruf</label>
+                <select id="quick-text-size" class="select-input">
+                  <option value="11">11 pt (Kecil)</option>
+                  <option value="12" selected>12 pt (Standar)</option>
+                  <option value="14">14 pt (Sedang)</option>
+                  <option value="16">16 pt (Besar)</option>
+                </select>
+              </div>
+              <button type="button" id="btn-render-text" class="btn btn-secondary">
+                Terapkan ke Pratinjau
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <h2 class="section-title">2. Profil Pengganti Hitam (CMY)</h2>
+          <p class="section-note">
+            Warna hitam murni (#000000) akan dialihkan ke warna gelap non-netral agar driver Epson memakai tinta C, M, dan Y.
+          </p>
+
+          <div id="preset-list" class="preset-grid" role="radiogroup" aria-label="Pilih preset warna gelap CMY">
+            <!-- Diisi otomatis oleh app.js -->
+          </div>
+
+          <div class="cmy-mixer">
+            <div class="mixer-header">
+              <span class="field-label">Racikan Tinta Manual (C / M / Y)</span>
+              <span id="hex-readout" class="mono-badge">#0B1E4A</span>
+            </div>
+
+            <div class="slider-row">
+              <label for="slider-c" class="channel-label channel-c">Cyan (C)</label>
+              <input type="range" id="slider-c" min="0" max="100" value="96">
+              <span id="val-c" class="slider-val">96%</span>
+            </div>
+            <div class="slider-row">
+              <label for="slider-m" class="channel-label channel-m">Magenta (M)</label>
+              <input type="range" id="slider-m" min="0" max="100" value="88">
+              <span id="val-m" class="slider-val">88%</span>
+            </div>
+            <div class="slider-row">
+              <label for="slider-y" class="channel-label channel-y">Yellow (Y)</label>
+              <input type="range" id="slider-y" min="0" max="100" value="71">
+              <span id="val-y" class="slider-val">71%</span>
+            </div>
+
+            <div class="ink-meter-box">
+              <div class="ink-meter-top">
+                <span>Total Tinta (TAC)</span>
+                <strong id="tac-value" class="mono-num">255%</strong>
+              </div>
+              <div class="ink-meter-track" aria-hidden="true">
+                <div id="tac-bar" class="ink-meter-fill"></div>
+              </div>
+              <p id="tac-note" class="ink-note"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <h2 class="section-title">3. Ketajaman & Ukuran Kertas</h2>
+
+          <div class="slider-row compact">
+            <label for="slider-gamma" class="field-label">Kepekatan teks</label>
+            <input type="range" id="slider-gamma" min="60" max="180" value="110">
+            <span id="val-gamma" class="slider-val">1.10</span>
+          </div>
+
+          <div class="slider-row compact">
+            <label for="slider-chroma" class="field-label">Toleransi abu-abu</label>
+            <input type="range" id="slider-chroma" min="5" max="45" value="18">
+            <span id="val-chroma" class="slider-val">18%</span>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="chk-clean-bg" checked>
+            <label for="chk-clean-bg">Bersihkan latar kertas kusam (scan) agar tetap putih</label>
+          </div>
+
+          <div class="field-group">
+            <label for="paper-size" class="field-label">Ukuran Kertas Cetak</label>
+            <select id="paper-size" class="select-input">
+              <option value="a4" selected>A4 (210 x 297 mm)</option>
+              <option value="f4">F4 / Folio (215 x 330 mm)</option>
+              <option value="letter">Letter (216 x 279 mm)</option>
+            </select>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Area Pratinjau Kanan -->
+      <section class="preview-stage" aria-label="Pratinjau hasil konversi">
+        <div class="stage-toolbar">
+          <div class="view-modes" role="group" aria-label="Mode tampilan pratinjau">
+            <button type="button" class="mode-btn is-active" data-mode="converted">Hasil CMY</button>
+            <button type="button" class="mode-btn" data-mode="split">Bandingkan</button>
+            <button type="button" class="mode-btn" data-mode="original">Asli</button>
+            <button type="button" class="mode-btn" data-mode="sim-k-broken">Simulasi K Rusak</button>
+          </div>
+
+          <div id="page-nav" class="page-nav" hidden>
+            <button type="button" id="btn-prev-page" class="btn btn-icon" aria-label="Halaman sebelumnya">&lsaquo;</button>
+            <span id="page-indicator" class="page-indicator">Hal 1 / 1</span>
+            <button type="button" id="btn-next-page" class="btn btn-icon" aria-label="Halaman berikutnya">&rsaquo;</button>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" id="btn-download-png" class="btn btn-secondary" disabled>Simpan PNG</button>
+            <button type="button" id="btn-download-pdf" class="btn btn-secondary" disabled>Simpan PDF</button>
+            <button type="button" id="btn-print" class="btn btn-primary" disabled>Cetak Sekarang</button>
+          </div>
+        </div>
+
+        <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+        <div class="canvas-viewport">
+          <!-- State Kosong -->
+          <div id="empty-state" class="empty-state">
+            <h2>Belum ada dokumen yang dimuat</h2>
+            <p>
+              Unggah file PDF atau gambar di sebelah kiri, tempel teks langsung, atau cetak
+              <strong>Lembar Uji Warna</strong> terlebih dahulu untuk melihat warna gelap mana yang paling pekat di Epson L3250 Anda.
+            </p>
+            <div class="empty-actions">
+              <button type="button" id="btn-empty-upload" class="btn btn-primary">Pilih File PDF / Gambar</button>
+              <button type="button" id="btn-empty-test" class="btn btn-secondary">Muat Lembar Uji Warna</button>
+            </div>
+          </div>
+
+          <!-- State Loading -->
+          <div id="loading-state" class="loading-state" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p id="loading-text">Memproses dokumen...</p>
+          </div>
+
+          <!-- State Error -->
+          <div id="error-state" class="error-state" hidden>
+            <h2>Gagal memproses file</h2>
+            <p id="error-message">Terjadi kesalahan saat membaca dokumen.</p>
+            <button type="button" id="btn-error-reset" class="btn btn-secondary">Coba File Lain</button>
+          </div>
+
+          <!-- Area Canvas Pratinjau -->
+          <div id="preview-wrapper" class="preview-wrapper" hidden>
+            <div class="canvas-frame" id="canvas-frame">
+              <canvas id="canvas-output"></canvas>
+              <div id="split-overlay" class="split-overlay" hidden>
+                <canvas id="canvas-original"></canvas>
+              </div>
+              <div id="split-divider" class="split-divider" hidden>
+                <span class="split-tag split-tag-left">Asli</span>
+                <span class="split-tag split-tag-right">CMY</span>
+              </div>
+            </div>
+            <div id="split-control-row" class="split-control-row" hidden>
+              <label for="split-range" class="field-label">Geser perbandingan (Asli vs Hasil CMY)</label>
+              <input type="range" id="split-range" min="0" max="100" value="50">
+            </div>
+            <p id="sim-caption" class="sim-caption" hidden>
+              Simulasi perkiraan hasil cetak jika tinta Hitam (K) mati total: bagian kiri/asli yang memakai hitam murni menjadi sangat pudar, sedangkan hasil konversi CMY tetap terbaca.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Semua konversi berjalan 100% lokal di browser Anda. Tidak ada dokumen yang diunggah ke server.</p>
+    </footer>
+  </div>
+
+  <!-- Area Khusus Cetak (hanya tampil saat window.print) -->
+  <div id="print-area" class="print-area" aria-hidden="true"></div>
+
+  <!-- Modal Panduan Setting Epson L3250 -->
+  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="guide-title">Panduan Setting Driver Epson L3250 (Tinta K Rusak)</h2>
+        <button type="button" id="btn-close-guide" class="btn btn-icon" aria-label="Tutup panduan">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Driver Epson secara bawaan mengalihkan warna hitam murni dan abu-abu netral ke nozzle Hitam (K). Agar hasil cetak benar-benar menggunakan tinta <strong>C, M, Y</strong>, ikuti kombinasi berikut:
+        </p>
+
+        <h3>Cara 1: Paling Pekat (Ganti Jenis Kertas di Driver)</h3>
+        <ol>
+          <li>Klik <strong>Cetak Sekarang</strong> lalu buka <strong>More settings / Print using system dialog / Preferences</strong> pada printer <strong>Epson L3250 Series</strong>.</li>
+          <li>Pada <strong>Paper Type (Jenis Kertas)</strong>, ubah dari <em>Plain Paper</em> menjadi <strong>Epson Matte</strong> atau <strong>Photo Paper Glossy</strong> (tetap gunakan kertas HVS biasa di baki kertas).</li>
+          <li>Pada <strong>Quality (Kualitas)</strong>, pilih <strong>High (Tinggi)</strong>.</li>
+          <li>Pastikan <strong>Color (Warna)</strong> aktif, jangan centang <em>Grayscale</em>.</li>
+          <li>Gunakan preset <strong>Hitam Komposit CMY</strong> atau <strong>Navy Gelap</strong> di aplikasi ini.</li>
+        </ol>
+
+        <h3>Cara 2: Tetap Pakai Plain Paper (Lebih Cepat)</h3>
+        <ol>
+          <li>Jika mode Matte/Photo terasa terlalu lambat atau kertas terlalu basah, tetap pakai <strong>Plain Paper</strong> dengan kualitas <strong>High</strong>.</li>
+          <li>Pilih preset <strong>Navy Gelap</strong> atau <strong>Cokelat Espresso</strong>. Karena warnanya tidak netral, driver Epson terpaksa menyemprotkan tinta C, M, dan Y secara dominan.</li>
+        </ol>
+
+        <div class="tip-box">
+          <strong>Saran pertama kali:</strong> Klik tombol <strong>Buat Lembar Uji Warna</strong> lalu cetak 1 halaman uji tersebut di printer Anda. Lihat kotak warna mana yang paling tegas di kertas HVS Anda, lalu pakai preset yang sama untuk dokumen berikutnya.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-guide-test" class="btn btn-secondary">Muat Lembar Uji Warna</button>
+        <button type="button" id="btn-guide-ok" class="btn btn-primary">Mengerti</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
