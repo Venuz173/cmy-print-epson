@@ -5,6 +5,12 @@
   "assets": {
     "directory": "./public"
   },
+  "routes": [
+    {
+      "pattern": "print.venuz.my.id",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": {
